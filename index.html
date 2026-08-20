@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>盖帽/百分 · 四人联机纸牌</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -293,12 +293,89 @@
   .toast.error { background: rgba(160,20,20,.95); }
   @keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 
-  @media (max-width: 760px) {
-    #gameScreen { grid-template-rows: 70px 104px minmax(0,1fr) 140px; grid-template-columns: 70px minmax(0,1fr) 70px; }
-    .card { width: 46px; height: 65px; }
-    .hand.horizontal .card { margin-left: 4px; }
-    .hand.vertical .card { margin-top: -41px; }
-    #infoBar { gap: 8px; font-size: 11.5px; }
+  /* ================= 手机端适配（仅影响 ≤768px，电脑端保持不变） ================= */
+  @media (max-width: 768px) {
+    #gameScreen {
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      grid-template-columns: 58px minmax(0, 1fr) 58px;
+      gap: 3px;
+      padding: 4px;
+    }
+
+    .card { width: 40px; height: 58px; border-radius: 6px; }
+    .card .rank { font-size: 12px; top: 3px; left: 4px; }
+    .card .suit { font-size: 13px; bottom: 2px; right: 4px; }
+    .card.joker .joker-label { font-size: 9px; top: 6px; }
+    .card.joker .joker-star { font-size: 14px; bottom: 6px; }
+    .card.back { border-width: 1px; border-radius: 6px; }
+    .card.back::after { font-size: 12px; }
+
+    #infoBar { gap: 5px 10px; padding: 5px 8px; font-size: 12px; border-radius: 8px; }
+
+    .seat-tag { font-size: 11px; padding: 2px 7px; border-radius: 10px; max-width: 100%; }
+    .seat-tag .seat-name { max-width: 64px; }
+    .seat-tag .badge.role { display: none; }
+
+    /* 顶/底横向手牌：平铺、可横向滚动 */
+    .hand.horizontal { justify-content: flex-start; padding: 3px 8px; min-height: 66px; }
+    .hand.horizontal .card { margin-left: 5px; }
+    .hand.horizontal .card:first-child { margin-left: 0; }
+
+    /* 左右两家：紧凑的竖向牌背示意 */
+    .hand.vertical .card { margin-top: -50px; }
+
+    /* 中央牌桌 */
+    .trick-slot.top { top: 8px; }
+    .trick-slot.bottom { bottom: 8px; }
+    .trick-slot.left { left: 6px; }
+    .trick-slot.right { right: 6px; }
+    #centerArea.has-public .trick-slot.top { top: 74px; }
+
+    #centerInfo { font-size: 12px; padding: 8px 12px; min-width: 0; line-height: 1.6; border-radius: 10px; }
+    #centerInfo .big { font-size: 15px; }
+    #centerInfo button { min-height: 44px; font-size: 13px; }
+
+    /* 公开区（底牌/弃牌/公开手牌） */
+    #publicCards { top: 4px; gap: 4px; max-width: 96%; }
+    #publicCards .row { font-size: 11px; padding: 3px 7px; gap: 4px; max-width: 100%; }
+    #publicCards .row .cards .card { width: 34px; height: 48px; margin-left: 3px; }
+    #publicCards .row .cards .card:first-child { margin-left: 0; }
+    #publicCards .row .cards .card .rank { font-size: 10px; }
+    #publicCards .row .cards .card .suit { font-size: 11px; }
+    #publicCards .row .cards .card .joker-label { font-size: 8px; top: 5px; }
+    #publicCards .row .cards .card .joker-star { font-size: 11px; bottom: 5px; }
+
+    /* 弹窗与按钮：触屏友好 */
+    #dialog { padding: 12px 14px; min-width: 0; width: min(96%, 340px); max-height: 94%; overflow-y: auto; border-radius: 12px; }
+    #dialog h3 { font-size: 16px; }
+    #dialog .info { font-size: 13px; }
+    #dialog .hint { font-size: 12px; }
+    #dialog .dialog-btns { gap: 7px; }
+    #dialog .dialog-btns button { min-height: 48px; font-size: 15px; }
+    button { min-height: 44px; font-size: 14px; padding: 7px 13px; }
+
+    /* 提示条 */
+    #toastWrap { top: 10px; }
+    .toast { font-size: 13px; max-width: 92vw; padding: 7px 14px; }
+
+    /* 连接面板 */
+    #connectPanel .panel { padding: 24px 18px 20px; border-radius: 14px; }
+    #connectPanel h1 { font-size: 27px; }
+    #connectPanel input { font-size: 16px; padding: 11px 12px; }
+    #connectPanel button { min-height: 48px; font-size: 15px; }
+
+    /* 防止双击缩放与误触 */
+    .card, button, .seat-tag { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+    /* 横屏手机：进一步压缩高度 */
+    @media (orientation: landscape) {
+      .card { width: 34px; height: 50px; }
+      .hand.horizontal { min-height: 58px; }
+      .hand.vertical .card { margin-top: -44px; }
+      #centerInfo { font-size: 11px; padding: 6px 10px; }
+      #infoBar { font-size: 11px; padding: 4px 6px; }
+      #publicCards .row .cards .card { width: 28px; height: 40px; }
+    }
   }
 </style>
 </head>
