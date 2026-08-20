@@ -40,6 +40,8 @@ const ALLOWED_BIDS = [80, 85, 90, 95, 100];
 const PARTNER = { south: 'north', north: 'south', west: 'east', east: 'west' };
 // 逆时针（右手边为下家）：南 → 东 → 北 → 西
 const NEXT_SEAT = { south: 'east', east: 'north', north: 'west', west: 'south' };
+// 左手边（上一手）：南←西←北←东←南
+const PREV_SEAT = { south: 'west', west: 'north', north: 'east', east: 'south' };
 const SEAT_LABELS = { south: '南', west: '西', north: '北', east: '东' };
 const TEAM_OF_SEAT = { south: 'ns', north: 'ns', west: 'ew', east: 'ew' };
 const OTHER_TEAM = { ns: 'ew', ew: 'ns' };
@@ -770,6 +772,32 @@ function handleClaimVote(ws, room, msg) {
   settleRegularRound(room);
 }
 
+/** 表情消息：校验文件存在后广播给所有玩家，并解析发送对象。 */
+function handleEmoji(ws, room, msg) {
+  const emoji = String(msg.emoji || '');
+  const target = String(msg.target || 'all');
+  if (!/^[A-Za-z0-9_\-.一-鿿]+$/.test(emoji) || !IMAGE_EXTS.has(path.extname(emoji).toLowerCase())) {
+    sendError(ws, '表情文件名无效');
+    return;
+  }
+  const dir = path.join(__dirname, 'emojis');
+  fs.readdir(dir, (err, files) => {
+    if (err || !Array.isArray(files) || !files.includes(emoji)) {
+      sendError(ws, '表情不存在，请确认图片已放入 emojis 文件夹');
+      return;
+    }
+    let to = 'all';
+    if (target === 'partner') to = PARTNER[ws.seat];
+    else if (target === 'left') to = PREV_SEAT[ws.seat];
+    else if (target === 'right') to = NEXT_SEAT[ws.seat];
+    else if (target !== 'all') {
+      sendError(ws, '发送对象无效');
+      return;
+    }
+    broadcast(room, { type: 'emoji', emoji, from: ws.seat, to });
+  });
+}
+
 function handleMessage(ws, msg) {
   const room = rooms.get(ws.roomCode);
   switch (msg.type) {
@@ -797,6 +825,9 @@ function handleMessage(ws, msg) {
     case 'claim_vote':
       if (room) handleClaimVote(ws, room, msg);
       break;
+    case 'emoji':
+      if (room) handleEmoji(ws, room, msg);
+      break;
     default:
       sendError(ws, '未知消息类型');
   }
@@ -820,8 +851,31 @@ function handleClose(ws) {
 
 /* ================= HTTP + WebSocket 服务器 ================= */
 
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8'
+};
+const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']);
+
 const server = http.createServer((req, res) => {
-  const url = (req.url || '/').split('?')[0];
+  let url;
+  try {
+    url = decodeURIComponent((req.url || '/').split('?')[0]);
+  } catch (e) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
   if (url === '/' || url === '/index.html') {
     fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
       if (err) {
@@ -834,8 +888,44 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Not Found');
+
+  // 表情包目录列表（emojis 文件夹不存在/为空时返回空数组，方便客户端展示“暂无表情包”）
+  if (url === '/emojis' || url === '/list-emojis' || url === '/emojis/') {
+    const dir = path.join(__dirname, 'emojis');
+    fs.readdir(dir, (err, files) => {
+      let emojis = [];
+      if (!err && Array.isArray(files)) {
+        emojis = files.filter((f) => IMAGE_EXTS.has(path.extname(f).toLowerCase())).sort();
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ emojis }));
+    });
+    return;
+  }
+
+  // 静态资源托管（emojis 文件夹内的图片等），带路径穿越防护
+  if (url.includes('..')) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Forbidden');
+    return;
+  }
+  const filePath = path.normalize(path.join(__dirname, url));
+  const rootPrefix = path.join(__dirname) + path.sep;
+  if (!filePath.startsWith(rootPrefix)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Forbidden');
+    return;
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
 });
 
 const wss = new WebSocket.Server({ server, path: '/ws' });

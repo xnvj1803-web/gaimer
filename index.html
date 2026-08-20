@@ -293,6 +293,66 @@
   .toast.error { background: rgba(160,20,20,.95); }
   @keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 
+  /* ---------- 表情按钮 / 面板 / 气泡 ---------- */
+  #emojiBtn {
+    background: rgba(255,255,255,.14);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  #emojiBtn:hover { background: rgba(255,255,255,.28); }
+
+  #emojiPanel {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(92vw, 460px); max-height: 78vh; overflow-y: auto;
+    background: rgba(18,28,42,.88);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 16px; padding: 14px; z-index: 400; color: #fff;
+    box-shadow: 0 16px 50px rgba(0,0,0,.5);
+  }
+  #emojiPanel .emoji-panel-head {
+    font-size: 15px; font-weight: bold; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  #emojiPanel .close-x { background: none; border: none; color: #90a4ae; font-size: 22px; cursor: pointer; padding: 0 4px; line-height: 1; }
+  #emojiGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+  .emoji-thumb {
+    width: 60px; height: 60px; object-fit: cover; border-radius: 10px;
+    background: rgba(255,255,255,.08); cursor: pointer;
+    border: 2px solid transparent; margin: auto;
+    transition: transform .12s, border-color .12s;
+  }
+  .emoji-thumb:hover { transform: scale(1.08); }
+  .emoji-thumb.selected { border-color: #ffd54f; }
+  #emojiEmpty { color: #90a4ae; font-size: 13px; text-align: center; padding: 24px 8px; line-height: 1.7; }
+  #emojiTargets { margin-top: 12px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 10px; text-align: center; }
+  #emojiTargets .emoji-preview img { width: 56px; height: 56px; object-fit: contain; margin-bottom: 6px; }
+  #emojiTargets .emoji-target-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #emojiTargets button { min-height: 44px; }
+  #emojiTargets .hint { color: #90a4ae; font-size: 12px; margin-top: 8px; }
+
+  .emoji-bubble {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: rgba(255,255,255,.94); border-radius: 14px; padding: 8px 10px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.35); z-index: 40; pointer-events: none;
+    animation: emojiFloat 3.6s ease forwards;
+  }
+  .emoji-bubble img { width: 64px; height: 64px; object-fit: contain; }
+  .emoji-bubble .emoji-label { font-size: 12px; color: #37474f; font-weight: bold; }
+  @keyframes emojiFloat {
+    0% { opacity: 0; transform: translate(-50%, -20%) scale(.6); }
+    12% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+    20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    82% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -70%) scale(.9); }
+  }
+
   /* ================= 手机端适配（仅影响 ≤768px，电脑端保持不变） ================= */
   @media (max-width: 768px) {
     #gameScreen {
@@ -367,6 +427,15 @@
     /* 防止双击缩放与误触 */
     .card, button, .seat-tag { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
+    /* 表情面板/气泡：手机端尺寸 */
+    #emojiBtn { padding: 5px 14px; font-size: 13px; }
+    #emojiPanel { width: min(94vw, 420px); padding: 12px; }
+    #emojiGrid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+    .emoji-thumb { width: 52px; height: 52px; }
+    #emojiTargets .emoji-target-btns { gap: 6px; }
+    .emoji-bubble img { width: 52px; height: 52px; }
+    .emoji-bubble .emoji-label { font-size: 11px; }
+
     /* 横屏手机：进一步压缩高度 */
     @media (orientation: landscape) {
       .card { width: 34px; height: 50px; }
@@ -428,6 +497,24 @@
   <div id="bottomRow">
     <div class="seat-tag" id="seat-bottom"></div>
     <div class="hand horizontal" id="hand-bottom"></div>
+    <button id="emojiBtn" title="发送表情">😊 表情</button>
+  </div>
+</div>
+
+<!-- 表情面板 -->
+<div id="emojiPanel" class="hidden">
+  <div class="emoji-panel-head">发送表情 <button class="close-x" onclick="closeEmojiPanel()">×</button></div>
+  <div id="emojiGrid"></div>
+  <div id="emojiEmpty" class="hidden">暂无表情包，请把图片（png/jpg/gif/webp/svg）放进 emojis 文件夹</div>
+  <div id="emojiTargets" class="hidden">
+    <div class="emoji-preview"></div>
+    <div class="emoji-target-btns">
+      <button class="gold" onclick="sendEmoji('all')">发送给所有人</button>
+      <button onclick="sendEmoji('partner')">发送给对家</button>
+      <button onclick="sendEmoji('left')">发送给左手对手</button>
+      <button onclick="sendEmoji('right')">发送给右手对手</button>
+    </div>
+    <div class="hint" id="emojiTargetHint">选择发送对象</div>
   </div>
 </div>
 
@@ -606,6 +693,9 @@ function onMessage(raw) {
     case 'room':
       if (publicState) publicState.players = msg.players;
       render();
+      break;
+    case 'emoji':
+      showEmojiBubble(msg);
       break;
     case 'game_over':
       break;
@@ -986,6 +1076,90 @@ function sendClaim() {
 function sendClaimVote(agree) {
   send({ type: 'claim_vote', agree });
 }
+let emojiList = [];
+let selectedEmoji = null;
+
+async function loadEmojiList() {
+  try {
+    const res = await fetch('/emojis');
+    const data = await res.json();
+    emojiList = Array.isArray(data.emojis) ? data.emojis : [];
+  } catch (e) {
+    emojiList = [];
+  }
+  return emojiList;
+}
+
+function openEmojiPanel() {
+  selectedEmoji = null;
+  $('emojiTargets').classList.add('hidden');
+  $('emojiPanel').classList.remove('hidden');
+  renderEmojiGrid();
+}
+
+function closeEmojiPanel() {
+  $('emojiPanel').classList.add('hidden');
+  selectedEmoji = null;
+}
+
+async function renderEmojiGrid() {
+  const grid = $('emojiGrid');
+  const empty = $('emojiEmpty');
+  grid.innerHTML = '';
+  empty.classList.add('hidden');
+  const list = await loadEmojiList();
+  if (!list.length) {
+    empty.classList.remove('hidden');
+    return;
+  }
+  for (const name of list) {
+    const img = document.createElement('img');
+    img.className = 'emoji-thumb';
+    img.src = 'emojis/' + encodeURIComponent(name);
+    img.alt = name;
+    img.loading = 'lazy';
+    img.addEventListener('click', () => selectEmoji(name));
+    grid.appendChild(img);
+  }
+}
+
+function selectEmoji(name) {
+  selectedEmoji = name;
+  const thumbs = $('emojiGrid').querySelectorAll('img');
+  thumbs.forEach((t) => t.classList.toggle('selected', t.alt === name));
+  const preview = $('emojiTargets').querySelector('.emoji-preview');
+  preview.innerHTML = '<img src="emojis/' + encodeURIComponent(name) + '" alt="">';
+  $('emojiTargets').classList.remove('hidden');
+}
+
+function sendEmoji(target) {
+  if (!selectedEmoji) return;
+  send({ type: 'emoji', emoji: selectedEmoji, target });
+  closeEmojiPanel();
+}
+
+function showEmojiBubble(msg) {
+  const layer = $('centerArea');
+  const bubble = document.createElement('div');
+  bubble.className = 'emoji-bubble';
+  const img = document.createElement('img');
+  img.src = 'emojis/' + encodeURIComponent(msg.emoji);
+  img.alt = '';
+  img.onerror = () => { if (bubble.parentNode) bubble.parentNode.removeChild(bubble); };
+  const fromLabel = SEAT_LABELS[msg.from] || msg.from;
+  const toLabel = msg.to === 'all' ? '所有人' : (SEAT_LABELS[msg.to] || msg.to);
+  const label = document.createElement('div');
+  label.className = 'emoji-label';
+  label.textContent = fromLabel + '→' + toLabel;
+  bubble.appendChild(img);
+  bubble.appendChild(label);
+  // 多个气泡错开排列
+  const n = layer.querySelectorAll('.emoji-bubble').length % 5;
+  bubble.style.marginLeft = (n * 12) + 'px';
+  bubble.style.marginTop = (n * 12) + 'px';
+  layer.appendChild(bubble);
+  setTimeout(() => { if (bubble.parentNode) bubble.parentNode.removeChild(bubble); }, 3900);
+}
 function confirmDiscard() {
   if (selectedDiscard.size !== 6) return;
   send({ type: 'discard', cards: Array.from(selectedDiscard) });
@@ -1009,6 +1183,10 @@ $('btnCreate').addEventListener('click', connectRoom);
 $('btnJoin').addEventListener('click', connectRoom);
 $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') connectRoom(); });
 $('roomInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') connectRoom(); });
+$('emojiBtn').addEventListener('click', openEmojiPanel);
+$('emojiPanel').addEventListener('click', (e) => {
+  if (e.target === $('emojiPanel')) closeEmojiPanel();
+});
 </script>
 </body>
 </html>
